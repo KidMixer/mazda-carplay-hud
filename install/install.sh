@@ -12,6 +12,9 @@ SO_SRC="$SELF_DIR/libpatch-blmjcicarplay.so"
 MOD_DIR="/data_persist/cp-hud-mod"
 SO_DST="$MOD_DIR/libpatch-blmjcicarplay.so"
 SO_TOKEN="libpatch-blmjcicarplay"
+NAVI_SRC="$SELF_DIR/libpatch-svcjcinavi.so"
+NAVI_DST="$MOD_DIR/libpatch-svcjcinavi.so"
+NAVI_AWK="$SELF_DIR/cphud-navi-preload.awk"
 PRELOAD_LINE='            <environ_var env_name="LD_PRELOAD" env_value="/data_persist/cp-hud-mod/libpatch-blmjcicarplay.so"/>'
 LDPATH_LINE='            <environ_var env_name="LD_LIBRARY_PATH" env_value="/jci/lib:/usr/lib"/>'
 MASTER="/etc/devmgr_config_master.xml"
@@ -50,6 +53,11 @@ mkdir -p "$MOD_DIR" || die "mkdir $MOD_DIR failed"
 cp -f "$SO_SRC" "$SO_DST" || die "copy .so failed"
 chmod 0644 "$SO_DST"
 log "installed $SO_DST"
+if [ -f "$NAVI_SRC" ]; then
+  cp -f "$NAVI_SRC" "$NAVI_DST" || die "copy nav HUD guard .so failed"
+  chmod 0644 "$NAVI_DST"
+  log "installed $NAVI_DST"
+fi
 
 # clean any stale LD_PRELOAD this mod may have left in the OTHER config
 for OTHER in /jci/sm/sm.conf /jci/sm/sm_WCP.conf; do
@@ -60,6 +68,11 @@ for OTHER in /jci/sm/sm.conf /jci/sm/sm_WCP.conf; do
     grep -v "$SO_TOKEN" "$OTHER" | grep -v 'LD_LIBRARY_PATH.*jci/lib:/usr/lib' > /tmp/cphud.clean && cp /tmp/cphud.clean "$OTHER"
     rm -f /tmp/cphud.clean
     log "removed stale LD_PRELOAD from $OTHER (avoids double-inject)"
+  fi
+  if grep -q "$NAVI_DST" "$OTHER" && [ -f "$NAVI_AWK" ]; then
+    awk -v mode=remove -v lib="$NAVI_DST" -f "$NAVI_AWK" "$OTHER" > /tmp/cphud.clean && cp /tmp/cphud.clean "$OTHER"
+    rm -f /tmp/cphud.clean
+    log "removed stale nav HUD guard from $OTHER"
   fi
 done
 
@@ -85,6 +98,28 @@ for CONF in $CONFS; do
   fi
   # reset_board=no on jciCARPLAY only (a shim fault won't reboot-loop the unit)
   sed -i '/name="jciCARPLAY"/ s/reset_board="yes"/reset_board="no"/' "$CONF"
+
+  # --- 2b) factory-nav HUD guard in jcinavi (stops the ~0.5 s CarPlay HUD blink) ---
+  # With a Nav SD card the factory navigation sends its own blank-arrow HUD frame on
+  # every road-name change; libpatch-svcjcinavi.so turns those into copies of the
+  # CarPlay frame (see mazda/patches/svcjcinavi/nng_guard.cpp). Optional: skipped
+  # when the .so or the helper is not in the package.
+  if [ -f "$NAVI_DST" ] && [ -f "$NAVI_AWK" ]; then
+    if grep -q "$NAVI_DST" "$CONF"; then
+      log "$CONF: nav HUD guard already present"
+    else
+      awk -v mode=add -v lib="$NAVI_DST" -f "$NAVI_AWK" "$CONF" > /tmp/cphud.navi
+      old=$(wc -l < "$CONF"); new=$(wc -l < /tmp/cphud.navi)
+      if [ "$(grep -c "$NAVI_DST" /tmp/cphud.navi)" = "1" ] && [ "$new" -ge "$old" ] && [ "$new" -le "$((old+1))" ]; then
+        cp /tmp/cphud.navi "$CONF"; log "$CONF: nav HUD guard added to jcinavi LD_PRELOAD ($old->$new lines)"
+      else
+        log "$CONF: nav HUD guard SANITY FAILED ($old->$new), left untouched"
+      fi
+      rm -f /tmp/cphud.navi
+    fi
+  else
+    log "nav HUD guard not in package, skipped"
+  fi
 done
 
 # --- 3) enable nav advertisement in the devmgr master template ---------------
@@ -103,7 +138,7 @@ mount -o remount,ro / 2>/dev/null
 echo ""
 log "=== VERIFY ==="
 for CONF in $CONFS; do
-  log "$(basename "$CONF") preload-lines=$(grep -c "$SO_TOKEN" "$CONF" 2>/dev/null)  $(grep 'name=.jciCARPLAY. path' "$CONF" 2>/dev/null | grep -oE 'reset_board=.[a-z]*')"
+  log "$(basename "$CONF") preload-lines=$(grep -c "$SO_TOKEN" "$CONF" 2>/dev/null)  nav-guard-lines=$(grep -c "$NAVI_DST" "$CONF" 2>/dev/null)  $(grep 'name=.jciCARPLAY. path' "$CONF" 2>/dev/null | grep -oE 'reset_board=.[a-z]*')"
 done
 log "NaviSupported=$(grep -oE '<name>NaviSupported</name><value>[A-Z]+' "$MASTER" 2>/dev/null | grep -oE '[A-Z]*$')   so-installed=$([ -f "$SO_DST" ] && echo yes || echo NO)"
 echo ""

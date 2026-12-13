@@ -32,6 +32,8 @@ mazda/
     hud/hud_send.cpp, hud_send.h HUD D-Bus sender (com.jci.vbs.navi)   [derived from headunit]
     oem/                         OEM transport glue (libjcidbus, VBS_NAVI client)
     patch.h, log.h               shared helpers
+  patches/svcjcinavi/nng_guard.cpp  factory-nav HUD guard (preloaded into jcinavi)
+  patches/shared/cp_hud_state.h     last-CarPlay-frame record shared by the two libraries
 install/                         install.sh / uninstall.sh / run.sh / INSTALL.md
 docs/how-it-works.md             data path + maneuverType catalogue
 ```
@@ -43,8 +45,8 @@ git clone --recursive <this-repo>
 git submodule update --init --recursive
 
 cd mazda
-make            # -> build/release/libpatch-blmjcicarplay.so
-make debug      # unstripped; logs to /tmp/carplay_bridge.log
+make            # -> build/release/libpatch-blmjcicarplay.so + libpatch-svcjcinavi.so
+make debug      # unstripped; logs to /tmp/carplay_bridge.log (guard: /tmp/cp-hud-mod-navi.log)
 make clean
 ```
 The default `make` produces the navigation-only HUD shim. Build options live in the
@@ -52,8 +54,8 @@ The default `make` produces the navigation-only HUD shim. Build options live in 
 (strip Vietnamese diacritics for the HUD font — set to 0 for other locales).
 
 ## Install
-Copy the built `libpatch-blmjcicarplay.so` next to the install scripts and run them on
-the unit — see [`install/INSTALL.md`](install/INSTALL.md). The installer `LD_PRELOAD`s the
+Copy the built `libpatch-blmjcicarplay.so` and `libpatch-svcjcinavi.so` next to the install
+scripts and run them on the unit — see [`install/INSTALL.md`](install/INSTALL.md). The installer `LD_PRELOAD`s the
 shim into `jciCARPLAY` (sm_WCP.conf on wireless units, sm.conf otherwise), sets
 `NaviSupported=TRUE`, and backs up every edited file. Reversible; it cannot brick the unit
 (read-only relfs — worst case a reboot returns it to stock).
