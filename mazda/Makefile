@@ -3,6 +3,8 @@
 # Builds patches/blmjcicarplay/*.cpp into:
 #   build/release/libpatch-blmjcicarplay.so   (default: `make` or `make release`)
 #   build/debug/libpatch-blmjcicarplay.so     (`make debug`)
+# and patches/svcjcinavi/*.cpp (the factory-nav HUD guard, preloaded into jcinavi) into:
+#   build/release/libpatch-svcjcinavi.so / build/debug/libpatch-svcjcinavi.so
 #
 # Toolchain: the ARM Cortex-A9 NEON / glibc cross-compiler in the ./m3-toolchain
 # git submodule (lmagder/m3-toolchain — an independent, third-party cross-compiler).
@@ -18,6 +20,7 @@ CXX         := $(M3TOOLCHAIN)/bin/$(TRIPLE)-g++
 SYSROOT     := $(M3TOOLCHAIN)/$(TRIPLE)/sysroot
 
 PATCH := blmjcicarplay
+NAVI  := svcjcinavi
 
 # pkg-config wrapper pointed at the device sysroot (resolves the cross-compiled
 # .pc files, not the host's). The CarPlay shim talks to the HUD via the OEM
@@ -68,12 +71,16 @@ SRCS         := $(shell find patches/$(PATCH) -name '*.cpp' -type f)
 RELEASE_OBJS := $(patsubst patches/$(PATCH)/%.cpp,$(RELEASE_DIR)/$(PATCH)/%.o,$(SRCS))
 DEBUG_OBJS   := $(patsubst patches/$(PATCH)/%.cpp,$(DEBUG_DIR)/$(PATCH)/%.o,$(SRCS))
 
+NAVI_SRCS         := $(shell find patches/$(NAVI) -name '*.cpp' -type f)
+NAVI_RELEASE_OBJS := $(patsubst patches/$(NAVI)/%.cpp,$(RELEASE_DIR)/$(NAVI)/%.o,$(NAVI_SRCS))
+NAVI_DEBUG_OBJS   := $(patsubst patches/$(NAVI)/%.cpp,$(DEBUG_DIR)/$(NAVI)/%.o,$(NAVI_SRCS))
+
 .PHONY: all release debug clean
 .DEFAULT_GOAL := release
 
 all:     release debug
-release: $(RELEASE_DIR)/libpatch-$(PATCH).so
-debug:   $(DEBUG_DIR)/libpatch-$(PATCH).so
+release: $(RELEASE_DIR)/libpatch-$(PATCH).so $(RELEASE_DIR)/libpatch-$(NAVI).so
+debug:   $(DEBUG_DIR)/libpatch-$(PATCH).so $(DEBUG_DIR)/libpatch-$(NAVI).so
 
 $(RELEASE_DIR)/$(PATCH)/%.o: patches/$(PATCH)/%.cpp
 	@mkdir -p $(@D)
@@ -82,6 +89,22 @@ $(RELEASE_DIR)/$(PATCH)/%.o: patches/$(PATCH)/%.cpp
 $(DEBUG_DIR)/$(PATCH)/%.o: patches/$(PATCH)/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -MD $(DEBUG_CXXFLAGS) -c $< -o $@
+
+$(RELEASE_DIR)/$(NAVI)/%.o: patches/$(NAVI)/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) -MD $(RELEASE_CXXFLAGS) -c $< -o $@
+
+$(DEBUG_DIR)/$(NAVI)/%.o: patches/$(NAVI)/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) -MD $(DEBUG_CXXFLAGS) -c $< -o $@
+
+$(RELEASE_DIR)/libpatch-$(NAVI).so: $(NAVI_RELEASE_OBJS)
+	$(CXX) $^ $(RELEASE_LDFLAGS) -Wl,-soname,libpatch-$(NAVI).so -o $@
+	@echo "built -> $@"
+
+$(DEBUG_DIR)/libpatch-$(NAVI).so: $(NAVI_DEBUG_OBJS)
+	$(CXX) $^ $(DEBUG_LDFLAGS) -Wl,-soname,libpatch-$(NAVI).so -o $@
+	@echo "built -> $@"
 
 $(RELEASE_DIR)/libpatch-$(PATCH).so: $(RELEASE_OBJS)
 	$(CXX) $^ $(RELEASE_LDFLAGS) -Wl,-soname,libpatch-$(PATCH).so -o $@
@@ -96,3 +119,5 @@ clean:
 
 -include $(RELEASE_OBJS:.o=.d)
 -include $(DEBUG_OBJS:.o=.d)
+-include $(NAVI_RELEASE_OBJS:.o=.d)
+-include $(NAVI_DEBUG_OBJS:.o=.d)
