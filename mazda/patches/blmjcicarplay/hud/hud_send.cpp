@@ -39,6 +39,7 @@
 #include "../patch.h"
 #include "hud_send.h"
 #include "../oem/libjcivbsnaviclient.h"   // OEM transport (libjcidbus + VBS_NAVI_*)
+#include "../../shared/cp_hud_state.h"     // last-frame record for the svcjcinavi hook
 
 #include <cstring>
 #include <atomic>
@@ -577,6 +578,24 @@ bool send_one(const NaviSnapshot &cur,
              road.c_str(), static_cast<unsigned>(msg2.syncBit));
         int rc = VBS_NAVI_TMC_SetHUD_Display_Msg2(g_conn, &msg2, nullptr, nullptr, nullptr);
         if (rc != 0) { LOGE("hud_send: SetHUD_Display_Msg2 failed rc=%d", rc); return false; }
+
+        // [NNG-FLICKER] Publish exactly what the HUD now shows, so the svcjcinavi hook can turn
+        // the factory navigation's blank free-drive frames into identical copies of it
+        // (see shared/cp_hud_state.h). A blank maneuver publishes inactive -> factory passes.
+        cp_hud_state::Record rec;
+        std::memset(&rec, 0, sizeof(rec));
+        rec.magic             = cp_hud_state::kMagic;
+        rec.version           = cp_hud_state::kVersion;
+        rec.stamp             = static_cast<int32_t>(std::time(nullptr));
+        rec.active            = disp.nextManeuverInfo != 0 ? 1u : 0u;
+        rec.nextManeuverInfo  = disp.nextManeuverInfo;
+        rec.distanceValue     = disp.distanceValue;
+        rec.distanceUnit      = disp.distanceUnit;
+        rec.displaySpeedLimit = disp.displaySpeedLimit;
+        rec.displaySpeedUnit  = disp.displaySpeedUnit;
+        rec.text_ID3          = disp.text_ID3;
+        std::strncpy(rec.street, road.c_str(), sizeof(rec.street) - 1);
+        cp_hud_state::publish(rec);
     }
     return true;
 }
@@ -605,6 +624,7 @@ bool send_clear(uint8_t &sync_bit)
     msg2.syncBit           = sync_bit;
     rc = VBS_NAVI_TMC_SetHUD_Display_Msg2(g_conn, &msg2, nullptr, nullptr, nullptr);
     if (rc != 0) { LOGE("hud_send: clear Msg2 failed rc=%d", rc); return false; }
+    cp_hud_state::publish_inactive();   // [NNG-FLICKER] HUD is blank -> factory frames pass again
 
     LOGD("hud_send: HUD cleared (blank maneuver + street)");
     return true;
@@ -649,6 +669,7 @@ bool sender_setup()
 // dispatcher never did (it was left polling a dead socket). No leak needed.
 void sender_teardown()
 {
+    cp_hud_state::publish_inactive();   // [NNG-FLICKER] hand the HUD back to the factory navigation
     if (g_conn == nullptr) return;
 
     if (!g_hud_absent.load(std::memory_order_acquire)) {

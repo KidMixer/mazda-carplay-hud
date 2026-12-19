@@ -47,6 +47,9 @@ if [ $CHOICE -eq 0 ]; then
   MOD_DIR="/data_persist/cp-hud-mod"
   SO_DST="$MOD_DIR/libpatch-blmjcicarplay.so"
   SO_TOKEN="libpatch-blmjcicarplay"
+  NAVI_SRC="$SELF_DIR/libpatch-cphud-svcjcinavi.so"
+  NAVI_DST="$MOD_DIR/libpatch-cphud-svcjcinavi.so"
+  NAVI_AWK="$SELF_DIR/cphud-navi-preload.awk"
   PRELOAD_LINE='            <environ_var env_name="LD_PRELOAD" env_value="/data_persist/cp-hud-mod/libpatch-blmjcicarplay.so"/>'
   LDPATH_LINE='            <environ_var env_name="LD_LIBRARY_PATH" env_value="/jci/lib:/usr/lib"/>'
   MASTER="/etc/devmgr_config_master.xml"
@@ -87,6 +90,11 @@ if [ $CHOICE -eq 0 ]; then
   cp -f "$SO_SRC" "$SO_DST" || fail "copy .so failed"
   chmod 0644 "$SO_DST"
   log "installed $SO_DST"
+  if [ -f "$NAVI_SRC" ]; then
+    cp -f "$NAVI_SRC" "$NAVI_DST" || fail "copy nav HUD guard .so failed"
+    chmod 0644 "$NAVI_DST"
+    log "installed $NAVI_DST"
+  fi
 
   # clean any stale LD_PRELOAD in the OTHER config (double-inject crash-loops jciCARPLAY)
   for OTHER in /jci/sm/sm.conf /jci/sm/sm_WCP.conf; do
@@ -97,6 +105,11 @@ if [ $CHOICE -eq 0 ]; then
       grep -v "$SO_TOKEN" "$OTHER" | grep -v 'LD_LIBRARY_PATH.*jci/lib:/usr/lib' > /tmp/cphud.clean && cp /tmp/cphud.clean "$OTHER"
       rm -f /tmp/cphud.clean
       log "removed stale LD_PRELOAD from $OTHER"
+    fi
+    if grep -q "$NAVI_DST" "$OTHER" && [ -f "$NAVI_AWK" ]; then
+      awk -v mode=remove -v lib="$NAVI_DST" -f "$NAVI_AWK" "$OTHER" > /tmp/cphud.clean && cp /tmp/cphud.clean "$OTHER"
+      rm -f /tmp/cphud.clean
+      log "removed stale nav HUD guard from $OTHER"
     fi
   done
 
@@ -122,6 +135,28 @@ if [ $CHOICE -eq 0 ]; then
     fi
     # a shim fault won't reboot-loop the unit
     sed -i '/name="jciCARPLAY"/ s/reset_board="yes"/reset_board="no"/' "$CONF"
+
+    # --- 2b) factory-nav HUD guard in jcinavi (stops the ~0.5 s CarPlay HUD blink) ---
+    # With a Nav SD card the factory navigation sends its own blank-arrow HUD frame on
+    # every road-name change; libpatch-cphud-svcjcinavi.so turns those into copies of the
+    # CarPlay frame (see mazda/patches/svcjcinavi/nng_guard.cpp). Optional: skipped
+    # when the .so or the helper is not in the package.
+    if [ -f "$NAVI_DST" ] && [ -f "$NAVI_AWK" ]; then
+      if grep -q "$NAVI_DST" "$CONF"; then
+        log "$CONF: nav HUD guard already present"
+      else
+        awk -v mode=add -v lib="$NAVI_DST" -f "$NAVI_AWK" "$CONF" > /tmp/cphud.navi
+        old=$(wc -l < "$CONF"); new=$(wc -l < /tmp/cphud.navi)
+        if [ "$(grep -c "$NAVI_DST" /tmp/cphud.navi)" = "1" ] && [ "$new" -ge "$old" ] && [ "$new" -le "$((old+1))" ]; then
+          cp /tmp/cphud.navi "$CONF"; log "$CONF: nav HUD guard added to jcinavi LD_PRELOAD ($old->$new lines)"
+        else
+          log "$CONF: nav HUD guard SANITY FAILED ($old->$new), left untouched"
+        fi
+        rm -f /tmp/cphud.navi
+      fi
+    else
+      log "nav HUD guard not in package, skipped"
+    fi
   done
 
   # --- 3) advertise native-nav over iAP2 ---
@@ -156,6 +191,8 @@ else
   set -u
   TAG="[cp-hud uninstall]"
   MOD_DIR="/data_persist/cp-hud-mod"
+  NAVI_DST="$MOD_DIR/libpatch-cphud-svcjcinavi.so"
+  NAVI_AWK="$MYDIR/cphud-navi-preload.awk"
   MASTER="/etc/devmgr_config_master.xml"
   log() { echo "$TAG $*"; }
 
@@ -167,8 +204,13 @@ else
     BAK="/data_persist/$(basename "$CONF").bak_precphud"
     if [ -f "$BAK" ]; then
       cp -a "$BAK" "$CONF" && log "restored $CONF from backup"
-    elif grep -q 'libpatch-blmjcicarplay' "$CONF" 2>/dev/null; then
+    elif grep -q -e 'libpatch-blmjcicarplay' -e 'cp-hud-mod/libpatch-cphud-svcjcinavi' "$CONF" 2>/dev/null; then
       grep -v 'libpatch-blmjcicarplay' "$CONF" | grep -v 'LD_LIBRARY_PATH.*jci/lib:/usr/lib' > /tmp/cphud.u
+      if [ -f "$NAVI_AWK" ]; then
+        awk -v mode=remove -v lib="$NAVI_DST" -f "$NAVI_AWK" /tmp/cphud.u > /tmp/cphud.u2 && mv /tmp/cphud.u2 /tmp/cphud.u
+      else
+        grep -v "env_value=\"$NAVI_DST\"" /tmp/cphud.u > /tmp/cphud.u2 && mv /tmp/cphud.u2 /tmp/cphud.u
+      fi
       cp /tmp/cphud.u "$CONF"; rm -f /tmp/cphud.u
       sed -i '/name="jciCARPLAY"/ s/reset_board="no"/reset_board="yes"/' "$CONF"
       log "stripped cp-hud lines from $CONF (no backup found)"
