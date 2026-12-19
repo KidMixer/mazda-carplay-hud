@@ -8,7 +8,7 @@
 set -u
 TAG="[cp-hud uninstall]"
 MOD_DIR="/data_persist/cp-hud-mod"
-NAVI_DST="$MOD_DIR/libpatch-svcjcinavi.so"
+NAVI_DST="$MOD_DIR/libpatch-cphud-svcjcinavi.so"
 NAVI_AWK="$(dirname "$0")/cphud-navi-preload.awk"
 MASTER="/etc/devmgr_config_master.xml"
 log() { echo "$TAG $*"; }
@@ -21,7 +21,7 @@ for CONF in /jci/sm/sm.conf /jci/sm/sm_WCP.conf; do
   BAK="/data_persist/$(basename "$CONF").bak_precphud"
   if [ -f "$BAK" ]; then
     cp -a "$BAK" "$CONF" && log "restored $CONF from backup"
-  elif grep -q -e 'libpatch-blmjcicarplay' -e 'cp-hud-mod/libpatch-svcjcinavi' "$CONF" 2>/dev/null; then
+  elif grep -q -e 'libpatch-blmjcicarplay' -e 'cp-hud-mod/libpatch-cphud-svcjcinavi' "$CONF" 2>/dev/null; then
     # no backup (partial install): strip our lines + restore reset_board
     grep -v 'libpatch-blmjcicarplay' "$CONF" | grep -v 'LD_LIBRARY_PATH.*jci/lib:/usr/lib' > /tmp/cphud.u
     if [ -f "$NAVI_AWK" ]; then

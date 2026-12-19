@@ -12,8 +12,8 @@ SO_SRC="$SELF_DIR/libpatch-blmjcicarplay.so"
 MOD_DIR="/data_persist/cp-hud-mod"
 SO_DST="$MOD_DIR/libpatch-blmjcicarplay.so"
 SO_TOKEN="libpatch-blmjcicarplay"
-NAVI_SRC="$SELF_DIR/libpatch-svcjcinavi.so"
-NAVI_DST="$MOD_DIR/libpatch-svcjcinavi.so"
+NAVI_SRC="$SELF_DIR/libpatch-cphud-svcjcinavi.so"
+NAVI_DST="$MOD_DIR/libpatch-cphud-svcjcinavi.so"
 NAVI_AWK="$SELF_DIR/cphud-navi-preload.awk"
 PRELOAD_LINE='            <environ_var env_name="LD_PRELOAD" env_value="/data_persist/cp-hud-mod/libpatch-blmjcicarplay.so"/>'
 LDPATH_LINE='            <environ_var env_name="LD_LIBRARY_PATH" env_value="/jci/lib:/usr/lib"/>'
@@ -101,7 +101,7 @@ for CONF in $CONFS; do
 
   # --- 2b) factory-nav HUD guard in jcinavi (stops the ~0.5 s CarPlay HUD blink) ---
   # With a Nav SD card the factory navigation sends its own blank-arrow HUD frame on
-  # every road-name change; libpatch-svcjcinavi.so turns those into copies of the
+  # every road-name change; libpatch-cphud-svcjcinavi.so turns those into copies of the
   # CarPlay frame (see mazda/patches/svcjcinavi/nng_guard.cpp). Optional: skipped
   # when the .so or the helper is not in the package.
   if [ -f "$NAVI_DST" ] && [ -f "$NAVI_AWK" ]; then

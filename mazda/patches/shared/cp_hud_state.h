@@ -5,7 +5,7 @@
 // Part of an AGPL-3.0 work - see NOTICE.md for full attribution.
 //
 // Shared "last CarPlay HUD frame" record, written by libpatch-blmjcicarplay
-// (jciCARPLAY) and read by libpatch-svcjcinavi (jcinavi).
+// (jciCARPLAY) and read by libpatch-cphud-svcjcinavi (jcinavi).
 //
 // Why: with a Nav SD card inserted, the factory navigation (NNG via
 // svcjcinavi) keeps pushing its own free-drive HUD frames while CarPlay is

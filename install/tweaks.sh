@@ -47,8 +47,8 @@ if [ $CHOICE -eq 0 ]; then
   MOD_DIR="/data_persist/cp-hud-mod"
   SO_DST="$MOD_DIR/libpatch-blmjcicarplay.so"
   SO_TOKEN="libpatch-blmjcicarplay"
-  NAVI_SRC="$SELF_DIR/libpatch-svcjcinavi.so"
-  NAVI_DST="$MOD_DIR/libpatch-svcjcinavi.so"
+  NAVI_SRC="$SELF_DIR/libpatch-cphud-svcjcinavi.so"
+  NAVI_DST="$MOD_DIR/libpatch-cphud-svcjcinavi.so"
   NAVI_AWK="$SELF_DIR/cphud-navi-preload.awk"
   PRELOAD_LINE='            <environ_var env_name="LD_PRELOAD" env_value="/data_persist/cp-hud-mod/libpatch-blmjcicarplay.so"/>'
   LDPATH_LINE='            <environ_var env_name="LD_LIBRARY_PATH" env_value="/jci/lib:/usr/lib"/>'
@@ -138,7 +138,7 @@ if [ $CHOICE -eq 0 ]; then
 
     # --- 2b) factory-nav HUD guard in jcinavi (stops the ~0.5 s CarPlay HUD blink) ---
     # With a Nav SD card the factory navigation sends its own blank-arrow HUD frame on
-    # every road-name change; libpatch-svcjcinavi.so turns those into copies of the
+    # every road-name change; libpatch-cphud-svcjcinavi.so turns those into copies of the
     # CarPlay frame (see mazda/patches/svcjcinavi/nng_guard.cpp). Optional: skipped
     # when the .so or the helper is not in the package.
     if [ -f "$NAVI_DST" ] && [ -f "$NAVI_AWK" ]; then
@@ -191,7 +191,7 @@ else
   set -u
   TAG="[cp-hud uninstall]"
   MOD_DIR="/data_persist/cp-hud-mod"
-  NAVI_DST="$MOD_DIR/libpatch-svcjcinavi.so"
+  NAVI_DST="$MOD_DIR/libpatch-cphud-svcjcinavi.so"
   NAVI_AWK="$MYDIR/cphud-navi-preload.awk"
   MASTER="/etc/devmgr_config_master.xml"
   log() { echo "$TAG $*"; }
@@ -204,7 +204,7 @@ else
     BAK="/data_persist/$(basename "$CONF").bak_precphud"
     if [ -f "$BAK" ]; then
       cp -a "$BAK" "$CONF" && log "restored $CONF from backup"
-    elif grep -q -e 'libpatch-blmjcicarplay' -e 'cp-hud-mod/libpatch-svcjcinavi' "$CONF" 2>/dev/null; then
+    elif grep -q -e 'libpatch-blmjcicarplay' -e 'cp-hud-mod/libpatch-cphud-svcjcinavi' "$CONF" 2>/dev/null; then
       grep -v 'libpatch-blmjcicarplay' "$CONF" | grep -v 'LD_LIBRARY_PATH.*jci/lib:/usr/lib' > /tmp/cphud.u
       if [ -f "$NAVI_AWK" ]; then
         awk -v mode=remove -v lib="$NAVI_DST" -f "$NAVI_AWK" /tmp/cphud.u > /tmp/cphud.u2 && mv /tmp/cphud.u2 /tmp/cphud.u

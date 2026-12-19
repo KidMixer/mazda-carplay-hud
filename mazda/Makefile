@@ -4,7 +4,7 @@
 #   build/release/libpatch-blmjcicarplay.so   (default: `make` or `make release`)
 #   build/debug/libpatch-blmjcicarplay.so     (`make debug`)
 # and patches/svcjcinavi/*.cpp (the factory-nav HUD guard, preloaded into jcinavi) into:
-#   build/release/libpatch-svcjcinavi.so / build/debug/libpatch-svcjcinavi.so
+#   build/release/libpatch-cphud-svcjcinavi.so / build/debug/libpatch-cphud-svcjcinavi.so
 #
 # Toolchain: the ARM Cortex-A9 NEON / glibc cross-compiler in the ./m3-toolchain
 # git submodule (lmagder/m3-toolchain — an independent, third-party cross-compiler).
@@ -21,6 +21,10 @@ SYSROOT     := $(M3TOOLCHAIN)/$(TRIPLE)/sysroot
 
 PATCH := blmjcicarplay
 NAVI  := svcjcinavi
+# Output name: not libpatch-svcjcinavi.so, which is the Android Auto mod's own
+# jcinavi shim. AA installers treat any other file of that name as a stale AA
+# mod and refuse to install, so the guard carries its own prefix.
+NAVI_LIB := cphud-$(NAVI)
 
 # pkg-config wrapper pointed at the device sysroot (resolves the cross-compiled
 # .pc files, not the host's). The CarPlay shim talks to the HUD via the OEM
@@ -79,8 +83,8 @@ NAVI_DEBUG_OBJS   := $(patsubst patches/$(NAVI)/%.cpp,$(DEBUG_DIR)/$(NAVI)/%.o,$
 .DEFAULT_GOAL := release
 
 all:     release debug
-release: $(RELEASE_DIR)/libpatch-$(PATCH).so $(RELEASE_DIR)/libpatch-$(NAVI).so
-debug:   $(DEBUG_DIR)/libpatch-$(PATCH).so $(DEBUG_DIR)/libpatch-$(NAVI).so
+release: $(RELEASE_DIR)/libpatch-$(PATCH).so $(RELEASE_DIR)/libpatch-$(NAVI_LIB).so
+debug:   $(DEBUG_DIR)/libpatch-$(PATCH).so $(DEBUG_DIR)/libpatch-$(NAVI_LIB).so
 
 $(RELEASE_DIR)/$(PATCH)/%.o: patches/$(PATCH)/%.cpp
 	@mkdir -p $(@D)
@@ -98,12 +102,12 @@ $(DEBUG_DIR)/$(NAVI)/%.o: patches/$(NAVI)/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -MD $(DEBUG_CXXFLAGS) -c $< -o $@
 
-$(RELEASE_DIR)/libpatch-$(NAVI).so: $(NAVI_RELEASE_OBJS)
-	$(CXX) $^ $(RELEASE_LDFLAGS) -Wl,-soname,libpatch-$(NAVI).so -o $@
+$(RELEASE_DIR)/libpatch-$(NAVI_LIB).so: $(NAVI_RELEASE_OBJS)
+	$(CXX) $^ $(RELEASE_LDFLAGS) -Wl,-soname,libpatch-$(NAVI_LIB).so -o $@
 	@echo "built -> $@"
 
-$(DEBUG_DIR)/libpatch-$(NAVI).so: $(NAVI_DEBUG_OBJS)
-	$(CXX) $^ $(DEBUG_LDFLAGS) -Wl,-soname,libpatch-$(NAVI).so -o $@
+$(DEBUG_DIR)/libpatch-$(NAVI_LIB).so: $(NAVI_DEBUG_OBJS)
+	$(CXX) $^ $(DEBUG_LDFLAGS) -Wl,-soname,libpatch-$(NAVI_LIB).so -o $@
 	@echo "built -> $@"
 
 $(RELEASE_DIR)/libpatch-$(PATCH).so: $(RELEASE_OBJS)

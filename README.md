@@ -45,7 +45,7 @@ git clone --recursive <this-repo>
 git submodule update --init --recursive
 
 cd mazda
-make            # -> build/release/libpatch-blmjcicarplay.so + libpatch-svcjcinavi.so
+make            # -> build/release/libpatch-blmjcicarplay.so + libpatch-cphud-svcjcinavi.so
 make debug      # unstripped; logs to /tmp/carplay_bridge.log (guard: /tmp/cp-hud-mod-navi.log)
 make clean
 ```
@@ -54,7 +54,7 @@ The default `make` produces the navigation-only HUD shim. Build options live in 
 (strip Vietnamese diacritics for the HUD font — set to 0 for other locales).
 
 ## Install
-Copy the built `libpatch-blmjcicarplay.so` and `libpatch-svcjcinavi.so` next to the install
+Copy the built `libpatch-blmjcicarplay.so` and `libpatch-cphud-svcjcinavi.so` next to the install
 scripts and run them on the unit — see [`install/INSTALL.md`](install/INSTALL.md). The installer `LD_PRELOAD`s the
 shim into `jciCARPLAY` (sm_WCP.conf on wireless units, sm.conf otherwise), sets
 `NaviSupported=TRUE`, and backs up every edited file. Reversible; it cannot brick the unit

@@ -14,7 +14,7 @@ same-platform units). `LD_PRELOAD` shim + USB autorun, like the OEM Android-Auto
 | `dataRetrieval_config.txt` | Points the DataRetrieval loader at `tweaks.sh`. |
 | `jci-autoupdate` | Flag file that arms the autorun. |
 | `libpatch-blmjcicarplay.so` | The bridge (ARM 32-bit) — build with `make` (see README); not committed to the repo. |
-| `libpatch-svcjcinavi.so` | Factory-nav HUD guard, preloaded into `jcinavi` (built by the same `make`). Optional: without it the install still works, but with a Nav SD card the HUD arrow blinks off for ~0.5 s whenever the factory navigation's road name changes. |
+| `libpatch-cphud-svcjcinavi.so` | Factory-nav HUD guard, preloaded into `jcinavi` (built by the same `make`). Optional: without it the install still works, but with a Nav SD card the HUD arrow blinks off for ~0.5 s whenever the factory navigation's road name changes. |
 | `cphud-navi-preload.awk` | Helper the installers use to add/remove the guard in the `jcinavi` `LD_PRELOAD` (keeps any other mod's preload there). |
 
 > `cmu_dataretrieval.up` (the signed DataRetrieval engine) is **not shipped** here —
@@ -43,7 +43,7 @@ reboot
 P=$(ps | grep '[L]_jciCARPLAY' | awk '{print $1}')
 tr '\0' '\n' < /proc/$P/maps | grep -c libpatch-blmjcicarplay   # expect > 0
 N=$(ps | grep '[s]vcjcinavi' | awk '{print $1}' | head -1)
-tr '\0' '\n' < /proc/$N/maps | grep -c cp-hud-mod/libpatch-svcjcinavi   # expect > 0 (guard)
+tr '\0' '\n' < /proc/$N/maps | grep -c cp-hud-mod/libpatch-cphud-svcjcinavi   # expect > 0 (guard)
 ```
 Connect an iPhone and start turn-by-turn navigation; the maneuver + distance +
 road name appear on the instrument-cluster HUD.

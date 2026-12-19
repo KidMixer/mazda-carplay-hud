@@ -1,8 +1,8 @@
-# Add or remove the factory-nav HUD guard (libpatch-svcjcinavi.so) in the
+# Add or remove the factory-nav HUD guard (libpatch-cphud-svcjcinavi.so) in the
 # LD_PRELOAD of the jcinavi service block of an sm.conf.
 #
-#   awk -v mode=add    -v lib=/data_persist/cp-hud-mod/libpatch-svcjcinavi.so -f cphud-navi-preload.awk sm.conf
-#   awk -v mode=remove -v lib=/data_persist/cp-hud-mod/libpatch-svcjcinavi.so -f cphud-navi-preload.awk sm.conf
+#   awk -v mode=add    -v lib=/data_persist/cp-hud-mod/libpatch-cphud-svcjcinavi.so -f cphud-navi-preload.awk sm.conf
+#   awk -v mode=remove -v lib=/data_persist/cp-hud-mod/libpatch-cphud-svcjcinavi.so -f cphud-navi-preload.awk sm.conf
 #
 # add:    no LD_PRELOAD in the block -> insert our own environ_var line after the
 #         <service> line; an existing LD_PRELOAD (e.g. another mod's svcjcinavi
